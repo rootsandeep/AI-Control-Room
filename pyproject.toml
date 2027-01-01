@@ -1,0 +1,13 @@
+[project]
+name = "ai-control-room"
+version = "0.1.0"
+description = "One place to watch, control and repair AI agents"
+requires-python = ">=3.12"
+dependencies = ["fastapi", "uvicorn"]
+
+[dependency-groups]
+dev = ["pytest", "httpx"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
