@@ -249,15 +249,21 @@ def create_app(settings: Settings | None = None, model: Model | None = None) -> 
 
     @operators.post("/actions/{action_id}/approve")
     def approve(action_id: int, session: Db):
-        return show_action(gateway.approve(session, action_id))
+        action = gateway.approve(session, action_id)
+        support.tell_customer(session, action)
+        return show_action(action)
 
     @operators.post("/actions/{action_id}/reject")
     def reject(action_id: int, session: Db):
-        return show_action(gateway.reject(session, action_id))
+        action = gateway.reject(session, action_id)
+        support.tell_customer(session, action)
+        return show_action(action)
 
     @operators.post("/actions/{action_id}/undo")
     def undo(action_id: int, session: Db):
-        return show_action(gateway.undo(session, action_id))
+        action = gateway.undo(session, action_id)
+        support.tell_customer(session, action)
+        return show_action(action)
 
     @operators.post("/playground")
     def playground(body: PlaygroundIn, session: Db):

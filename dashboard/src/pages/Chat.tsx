@@ -7,7 +7,7 @@ type Model = { ready: boolean; name: string | null; used_today: number; daily_li
 type Customer = { id: number; name: string };
 type Step = {
   id: number;
-  kind: "customer" | "model" | "tool" | "notice";
+  kind: "customer" | "model" | "tool" | "notice" | "update";
   text?: string;
   asked_for?: string[];
   error?: string | null;
@@ -145,6 +145,7 @@ function TraceStep({ step }: { step: Step }) {
     );
   }
   if (step.kind === "customer") return <li className="action"><strong>Customer wrote a message</strong></li>;
+  if (step.kind === "update") return <li className="action"><strong>Customer was told your decision</strong></li>;
   if (step.kind === "model") {
     const cost = [step.ms != null && `${(step.ms / 1000).toFixed(1)} s`, step.tokens && `${step.tokens} tokens`].filter(Boolean);
     return (

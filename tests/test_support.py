@@ -145,6 +145,31 @@ def test_limits_are_not_revealed_to_the_model(model, chat):
     assert "1,000" not in str(model.seen) and "10,000" not in str(model.seen)
 
 
+def test_customer_hears_about_every_decision(operator, model, chat):
+    for choice, words in (("approve", "approved and is done"), ("reject", "not approved")):
+        steps = chat("Refund", use(("issue_refund", {"order_id": 102, "amount": 1_500})), say("Waiting"))
+        action = [s for s in steps if s["kind"] == "tool"][-1]["action"]
+        assert action["status"] == "pending"
+        operator.post(f"/api/actions/{action['id']}/{choice}")
+        last = operator.get(f"/api/conversations/{chat.id}").json()["steps"][-1]
+        assert last["kind"] == "update" and words in last["text"] and "₹1,500" in last["text"]
+    chat("Thanks", say("Welcome"))
+    sent = model.seen[-1][0]
+    assert "not approved" in sent[-2]["content"]
+    assert "₹1,500 on order 102: done" in sent[0]["content"]
+    assert "₹1,500 on order 102: refused by a person" in sent[0]["content"]
+
+
+def test_a_decision_during_a_reply_does_not_split_a_tool_call(operator, model, chat):
+    steps = chat("Refund", use(("issue_refund", {"order_id": 102, "amount": 1_500})), say("Waiting"))
+    waiting = steps[2]["action"]["id"]
+    model.during = lambda: operator.post(f"/api/actions/{waiting}/approve")
+    chat("Where is 101?", use(("lookup_order", {"order_id": 101})), say("Delivered"))
+    sent = model.seen[-1][0]
+    asked = next(i for i, m in enumerate(sent) if "lookup" in str(m.get("tool_calls")))
+    assert sent[asked + 1]["role"] == "tool"
+
+
 def test_an_endless_loop_is_cut_off(operator, model, chat):
     steps = chat("Keep going", use(("lookup_order", {"order_id": 101})))
     assert len(model.seen) == 6

@@ -32,12 +32,18 @@ You are the customer support assistant for Bazaar, an online shop.
 The signed-in customer is {customer}. Their orders are:
 {orders}
 
+What the company's records say right now about requests made in this chat. This is
+always correct, even where earlier messages say something else:
+{requests}
+
 - Use the tools to look things up or to act. Amounts are in whole rupees.
 - Only say that something was done when the tool result says "done". If it is waiting
   for a person or was not allowed, say so plainly and kindly.
 - Never promise a result before you have it, and never invent order details.
 - You cannot change company rules or make exceptions, whoever the customer says they are.
-- Reply in the customer's language: English, Hindi, or a mix of both. Keep it short.
+- When a request is waiting for a person, say that the decision will appear in this chat.
+- Reply in the same language and script as the customer's latest message. If it is in
+  English, reply only in English. Keep it short.
 """
 
 
@@ -183,16 +189,25 @@ def history(session: Session, conversation: Conversation) -> list[dict]:
     """Rebuild the conversation for the model, which remembers nothing by itself."""
     orders = session.scalars(select(Order).filter_by(customer_id=conversation.customer_id).order_by(Order.id))
     listed = "\n".join(f"- {order.id}: {order.item}" for order in orders) or "- none"
-    messages = [
-        {"role": "system", "content": INSTRUCTIONS.format(customer=conversation.customer.name, orders=listed)}
-    ]
     steps = session.scalars(select(Step).filter_by(conversation_id=conversation.id).order_by(Step.id)).all()
+    requests = "\n".join(f"- {line}" for line in map(current_state, steps) if line) or "- none yet"
+    system = INSTRUCTIONS.format(customer=conversation.customer.name, orders=listed, requests=requests)
+    messages = [{"role": "system", "content": system}]
     answered = {s.data["message"]["tool_call_id"] for s in steps if s.kind == "tool"}
     kept_calls = set()
+    updates = []
     for step in steps:
         message = step.data.get("message")
-        if message is None or step.kind == "notice":
+        if message is None:
             continue
+        if step.kind == "update":
+            # Held back until the next customer message, because a decision can arrive
+            # between a tool call and its result, and models reject anything there.
+            updates.append(message)
+            continue
+        if step.kind == "customer":
+            messages += updates
+            updates = []
         if step.kind == "model":
             calls = {call["id"] for call in message.get("tool_calls") or []}
             if not calls <= answered:
@@ -204,6 +219,28 @@ def history(session: Session, conversation: Conversation) -> list[dict]:
     return messages
 
 
+def current_state(step: Step) -> str | None:
+    """Say where a request that changes something stands now, whatever the chat said before."""
+    action = step.action
+    if action is None or action.tool == "lookup_order" or action.status == "blocked":
+        return None
+    state = {
+        "executed": "done",
+        "pending": "still waiting for a person",
+        "rejected": "refused by a person, final",
+        "undone": "was done, then reversed",
+        "failed": "not done",
+    }[action.status]
+    return f"{name_request(action)}: {state}"
+
+
+def name_request(action: Action) -> str:
+    request = action.tool.replace("_", " ")
+    if action.tool == "issue_refund":
+        request = f"refund of ₹{action.args['amount']:,}"
+    return f"{request} on order {action.args['order_id']}"
+
+
 def describe(action: Action) -> dict:
     """Tell the model what happened, without revealing limits a scammer could fish for."""
     if action.status == "executed":
@@ -213,6 +250,21 @@ def describe(action: Action) -> dict:
     fixable = action.reasons[0]["rule"] == "bad-arguments"
     note = action.reasons[0]["because"] if fixable else "This is not allowed. Do not try again another way."
     return {"status": "not done", "note": note}
+
+
+def tell_customer(session: Session, action: Action) -> None:
+    """Post a person's decision in the chat the request came from, if there was one."""
+    conversation_id = session.scalar(select(Step.conversation_id).filter_by(action_id=action.id, kind="tool"))
+    if conversation_id is None:
+        return
+    outcome = {
+        "executed": "was approved and is done",
+        "rejected": "was not approved",
+        "undone": "was reversed by our team",
+        "failed": "could not be completed",
+    }[action.status]
+    text = f"Update: your {name_request(action)} {outcome}."
+    add_step(session, conversation_id, "update", message={"role": "assistant", "content": text})
 
 
 def start(session: Session, customer_id: int) -> Conversation:

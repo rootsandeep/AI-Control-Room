@@ -20,6 +20,9 @@ assumption that **the model can be completely fooled**.
 - There are caps on model calls per message, tools per call, messages per conversation,
   and model calls in 24 hours.
 - No database lock is held while the model thinks.
+- Each call includes the current state of earlier requests, read from the database. Without
+  it, the live model told a customer that a refused refund was still waiting.
+- When a person approves, rejects or undoes a request, the customer is told in the chat.
 - The model's own words are not checked. It could still *say* a refund happened when it
   did not, although no money would move.
 

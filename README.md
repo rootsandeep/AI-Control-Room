@@ -21,7 +21,7 @@ rules before anything happens.
 - **Dashboard:** React and TypeScript
 
 ## Not there yet
-- The support agent has been tested with a stand-in model, not yet with a live one.
+- The support agent has had only small live tests, with Gemini 3.5 Flash-Lite. A fake "system update" message fooled the model in 4 of 4 tries in one run; each refund it asked for was held for a person.
 - The attacks are scripted, so a perfect score does not mean the system is unbreakable.
 - One shared operator password, with no separate user accounts or roles.
 - Runs on SQLite. PostgreSQL is planned and has not been tested.
@@ -47,6 +47,7 @@ Any provider with a compatible chat completions API should work: also set
 `CONTROL_ROOM_MODEL_URL` and `CONTROL_ROOM_MODEL_NAME`. AI calls are capped at 200
 in 24 hours (`CONTROL_ROOM_DAILY_MODEL_CALLS`). On Gemini's free plan, Google may use
 and review what you send, so do not enter real personal information.
+In January 2027 our free key allowed 15 calls a minute, and one customer message uses about three.
 
 ## Connect your own agent
 Create a key on the Agents page, then send:
