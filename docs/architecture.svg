@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 300" font-family="Segoe UI, system-ui, sans-serif" font-size="15" role="img" aria-label="Agents and operators reach the company only through the gateway">
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#586865"/></marker></defs>
+  <rect width="860" height="300" fill="#eef1f0"/>
+  <g fill="#fff" stroke="#aab8b4"><rect x="20" y="50" width="150" height="60" rx="8"/><rect x="20" y="190" width="150" height="60" rx="8"/><rect x="680" y="50" width="160" height="60" rx="8"/><rect x="680" y="190" width="160" height="60" rx="8"/></g>
+  <rect x="270" y="30" width="310" height="240" rx="8" fill="#14211f"/>
+  <g fill="#14211f" text-anchor="middle"><text x="95" y="85">AI agents</text><text x="95" y="225">Operators</text><text x="760" y="85">Company systems</text><text x="760" y="225">Audit trail</text></g>
+  <g fill="#fff"><text x="295" y="65" font-weight="600">Gateway</text><text x="295" y="100">1. Who is asking?</text><text x="295" y="130">2. May they use this tool?</text><text x="295" y="160">3. What are the facts?</text><text x="295" y="190">4. What do the rules say?</text><text x="295" y="220">5. Do it, wait for a person, or stop</text><text x="295" y="250">6. Write it down</text></g>
+  <g stroke="#586865" stroke-width="2" marker-end="url(#a)"><path d="M170 80H266"/><path d="M170 220H266"/><path d="M580 80H676"/><path d="M580 220H676"/></g>
+  <g fill="#586865" font-size="13" text-anchor="middle"><text x="218" y="70">key</text><text x="218" y="210">login</text></g>
+</svg>
