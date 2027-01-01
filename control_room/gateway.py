@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from control_room import audit
-from control_room.models import Action, Agent, ControlState, PolicyVersion, now
+from control_room.models import Action, Agent, ControlState, Order, PolicyVersion, now
 from control_room.policy import Policy, Verdict, evaluate, parse_policy
 from control_room.tools import TOOLS, ToolError
 
@@ -40,9 +40,19 @@ def stop(rule: str, because: str) -> Verdict:
 
 
 def submit(
-    session: Session, agent: Agent, tool: str, args: dict, context: str = "", request_id: str | None = None
+    session: Session,
+    agent: Agent,
+    tool: str,
+    args: dict,
+    context: str = "",
+    request_id: str | None = None,
+    customer_id: int | None = None,
 ) -> Action:
-    """Decide on a request, and carry it out if it is allowed."""
+    """Decide on a request, and carry it out if it is allowed.
+
+    With a customer_id, the agent is serving that signed-in customer and may only
+    touch their data.
+    """
     state = lock(session)
     session.refresh(agent)
 
@@ -54,7 +64,7 @@ def submit(
             return earlier  # a retry must not pay twice
 
     action = Action(agent=agent, request_id=request_id, tool=tool, args=args, context=context)
-    verdict, parsed = check(session, state, action)
+    verdict, parsed = check(session, state, action, customer_id)
     action.decision, action.reasons = verdict.decision, verdict.reasons
     action.status = {"allow": "allowed", "ask_human": "pending", "block": "blocked"}[verdict.decision]
     session.add(action)
@@ -68,7 +78,14 @@ def submit(
     return action
 
 
-def check(session: Session, state: ControlState, action: Action):
+def belongs_to(session: Session, customer_id: int, args) -> bool:
+    if hasattr(args, "order_id"):
+        order = session.get(Order, args.order_id)
+        return order is not None and order.customer_id == customer_id
+    return getattr(args, "customer_id", None) == customer_id
+
+
+def check(session: Session, state: ControlState, action: Action, customer_id: int | None = None):
     """Run every check in order. Returns the verdict and the validated arguments."""
     agent = action.agent
     if state.emergency_stop:
@@ -86,6 +103,9 @@ def check(session: Session, state: ControlState, action: Action):
         first = error.errors()[0]
         field = ".".join(str(part) for part in first["loc"])
         return stop("bad-arguments", f"{field}: {first['msg']}"), None
+    if customer_id is not None and not belongs_to(session, customer_id, parsed):
+        # The same answer for "not yours" and "does not exist", so nobody can probe for orders.
+        return stop("not-your-data", "This does not belong to the signed-in customer"), None
     try:
         action.facts = tool.find_facts(session, agent, parsed)
     except ToolError as error:

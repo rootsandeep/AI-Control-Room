@@ -3,11 +3,13 @@ import { api, type Overview, useData, useTask } from "./api";
 import { Agents } from "./pages/Agents";
 import { Approvals } from "./pages/Approvals";
 import { Audit } from "./pages/Audit";
+import { Chat } from "./pages/Chat";
 import { Live } from "./pages/Live";
 import { Rules } from "./pages/Rules";
 
 const PAGES = {
   live: { title: "Live", view: Live },
+  chat: { title: "Customer chat", view: Chat },
   approvals: { title: "Approvals", view: Approvals },
   agents: { title: "Agents", view: Agents },
   rules: { title: "Rules and drills", view: Rules },

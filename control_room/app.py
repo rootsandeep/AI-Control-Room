@@ -15,11 +15,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, joinedload
 
-from control_room import audit, gateway
+from control_room import audit, gateway, support
 from control_room.config import Settings
 from control_room.db import Database
 from control_room.drill import run_drill
 from control_room.gateway import GatewayError, hash_secret
+from control_room.model import ChatModel, Model
 from control_room.models import (
     Action,
     Agent,
@@ -30,6 +31,7 @@ from control_room.models import (
     Order,
     PolicyVersion,
     Refund,
+    Step,
     now,
 )
 from control_room.policy import PolicyError, parse_policy
@@ -73,6 +75,14 @@ class Switch(Body):
     on: bool
 
 
+class ConversationIn(Body):
+    customer_id: int
+
+
+class MessageIn(Body):
+    text: str = Field(min_length=1, max_length=1000)
+
+
 class PolicyIn(Body):
     source: str = Field(max_length=20_000)
 
@@ -107,11 +117,29 @@ def show_agent(agent: Agent) -> dict:
     }
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def show_step(step: Step) -> dict:
+    shown = {"id": step.id, "kind": step.kind, "at": step.created_at}
+    message = step.data.get("message") or {}
+    if step.kind == "tool":
+        shown["action"] = show_action(step.action) if step.action else None
+        shown["told_model"] = message.get("content")
+    else:
+        shown["text"] = step.data.get("text") or message.get("content") or ""
+        shown["asked_for"] = [call["function"]["name"] for call in message.get("tool_calls") or []]
+        shown |= {key: step.data.get(key) for key in ("error", "reason", "ms", "tokens")}
+    return shown
+
+
+def create_app(settings: Settings | None = None, model: Model | None = None) -> FastAPI:
     settings = settings or Settings()
     database = Database(settings.database_url)
     with database.transaction() as session:
         seed(session)
+
+    key = settings.gemini_api_key.get_secret_value().strip()
+    if model is None and key:
+        model = ChatModel(settings.model_url, key, settings.model_name)
+    support_agent = support.SupportAgent(database, model, settings.daily_model_calls)
 
     app = FastAPI(title="AI Control Room", version="0.2.0")
     app.state.database = database
@@ -135,9 +163,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(401, "Unknown agent key")
         return agent
 
-    def signed_in_operator(session: Db, request: Request) -> None:
+    def signed_in_operator(request: Request) -> None:
+        # Its own short transaction, so slow routes do not hold the database lock.
         token = request.cookies.get(COOKIE)
-        found = token and session.get(OperatorSession, hash_secret(token))
+        with database.transaction() as session:
+            found = token and session.get(OperatorSession, hash_secret(token))
         if not found or found.expires_at < now():
             raise HTTPException(401, "Please sign in")
 
@@ -234,6 +264,34 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """Act as an agent from the dashboard, under exactly the same rules."""
         agent = find_agent(session, body.agent_id)
         return show_action(gateway.submit(session, agent, **body.model_dump(exclude={"agent_id"})))
+
+    @operators.get("/model")
+    def model_status(session: Db):
+        return support_agent.status(session)
+
+    @operators.get("/customers")
+    def customers(session: Db):
+        return [{"id": c.id, "name": c.name} for c in session.scalars(select(Customer).order_by(Customer.id))]
+
+    @operators.post("/conversations", status_code=201)
+    def start_conversation(body: ConversationIn, session: Db):
+        return {"id": support.start(session, body.customer_id).id}
+
+    @operators.get("/conversations/{conversation_id}")
+    def conversation(conversation_id: int, session: Db):
+        found = support.find(session, conversation_id)
+        steps = session.scalars(select(Step).filter_by(conversation_id=conversation_id).order_by(Step.id))
+        return {
+            "id": found.id,
+            "customer": found.customer.name,
+            "busy": found.busy_until is not None and found.busy_until > now(),
+            "steps": [show_step(step) for step in steps],
+        }
+
+    @operators.post("/conversations/{conversation_id}/messages")
+    def send_message(conversation_id: int, body: MessageIn):
+        support_agent.reply(conversation_id, body.text)
+        return {"ok": True}
 
     @operators.put("/emergency-stop")
     def emergency_stop(body: Switch, session: Db):

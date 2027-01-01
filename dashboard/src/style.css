@@ -96,3 +96,13 @@ thead th { border-top: 0; color: var(--quiet); font-weight: 400; }
   .totals div:nth-child(n + 3) { border-top: 1px solid var(--line); }
   header, .shell main { padding-left: 16px; padding-right: 16px; }
 }
+
+.chat-bar { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; margin-bottom: 20px; }
+.chat-bar label { margin: 0; min-width: 200px; }
+.chat-bar .quiet { padding-bottom: 8px; }
+.messages { height: 400px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+.message { margin: 0; padding: 9px 13px; border-radius: 8px; max-width: 85%; white-space: pre-wrap; overflow-wrap: anywhere; }
+.theirs { align-self: flex-end; background: var(--main); color: #fff; }
+.ours { align-self: flex-start; background: var(--paper); }
+.suggestion { display: block; width: 100%; margin-bottom: 8px; text-align: left; font-weight: 400; }
+.wrap { white-space: pre-wrap; overflow-wrap: anywhere; }

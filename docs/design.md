@@ -9,6 +9,20 @@
 5. If allowed, the gateway runs the tool. The agent never does.
 6. `audit.py` records it in the same transaction, so there is never an action without a record.
 
+## The support agent
+`support.py` runs a loop: the model reads the conversation, asks for a tool, the
+gateway decides, and the model is told what really happened. It is designed on the
+assumption that **the model can be completely fooled**.
+
+- The signed-in customer comes from the session, never from the chat. Another
+  customer's order gives the same answer as one that does not exist.
+- The model is told "not allowed", not the limit, so a limit cannot be talked out of it.
+- There are caps on model calls per message, tools per call, messages per conversation,
+  and model calls in 24 hours.
+- No database lock is held while the model thinks.
+- The model's own words are not checked. It could still *say* a refund happened when it
+  did not, although no money would move.
+
 ## Decisions and trade-offs
 | Decision | Why | Cost |
 |---|---|---|

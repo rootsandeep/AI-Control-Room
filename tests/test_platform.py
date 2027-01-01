@@ -16,7 +16,7 @@ def order(operator, order_id):
 
 def test_every_operator_route_needs_a_login(app, agent):
     routes = [
-        (method, path.replace("{action_id}", "1").replace("{agent_id}", "1"))
+        (method, path.replace("{action_id}", "1").replace("{agent_id}", "1").replace("{conversation_id}", "1"))
         for path, methods in app.openapi()["paths"].items()
         for method, info in methods.items()
         if info["tags"] == ["operators"] and path != "/api/login"

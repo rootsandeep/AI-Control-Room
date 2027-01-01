@@ -94,6 +94,30 @@ class OperatorSession(Base):
     expires_at: Mapped[datetime]
 
 
+class Conversation(Base):
+    __tablename__ = "conversations"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    agent_id: Mapped[int] = mapped_column(ForeignKey("agents.id"))
+    customer_id: Mapped[int] = mapped_column(ForeignKey("customers.id"))
+    busy_until: Mapped[datetime | None]
+    created_at: Mapped[datetime] = mapped_column(default=now)
+    agent: Mapped[Agent] = relationship()
+    customer: Mapped["Customer"] = relationship()
+
+
+class Step(Base):
+    """One moment in a conversation: customer, model, tool or notice."""
+
+    __tablename__ = "steps"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    conversation_id: Mapped[int] = mapped_column(ForeignKey("conversations.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(10))
+    action_id: Mapped[int | None] = mapped_column(ForeignKey("actions.id"))
+    data: Mapped[dict]
+    created_at: Mapped[datetime] = mapped_column(default=now, index=True)
+    action: Mapped[Action | None] = relationship()
+
+
 # --- The fake company that agents work for ---
 
 

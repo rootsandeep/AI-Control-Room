@@ -12,6 +12,7 @@ rules before anything happens.
 
 ## What works today
 - **Gateway:** hashed agent keys, per-agent tools and budgets, safe retries
+- **AI support agent:** chats in English or Hindi, asks for tools, and can only reach the signed-in customer's orders
 - **Rules as data:** a YAML policy engine; the strictest match wins, and anything without a rule is blocked
 - **People in control:** approve, reject, undo, freeze one agent, stop all agents
 - **Time machine:** replay past decisions under draft rules before publishing them
@@ -20,7 +21,7 @@ rules before anything happens.
 - **Dashboard:** React and TypeScript
 
 ## Not there yet
-- No AI model is connected. Requests come from the dashboard or any program with an agent key.
+- The support agent has been tested with a stand-in model, not yet with a live one.
 - The attacks are scripted, so a perfect score does not mean the system is unbreakable.
 - One shared operator password, with no separate user accounts or roles.
 - Runs on SQLite. PostgreSQL is planned and has not been tested.
@@ -37,7 +38,17 @@ Open http://localhost:8000. The password is in `.env`.
 
 Run the tests with `uv run pytest`.
 
-## Connect an agent
+## Connect the support agent to a model
+Add a [Gemini API key](https://aistudio.google.com/apikey) to `.env` and restart:
+
+    CONTROL_ROOM_GEMINI_API_KEY=your-key
+
+Any provider with a compatible chat completions API should work: also set
+`CONTROL_ROOM_MODEL_URL` and `CONTROL_ROOM_MODEL_NAME`. AI calls are capped at 200
+in 24 hours (`CONTROL_ROOM_DAILY_MODEL_CALLS`). On Gemini's free plan, Google may use
+and review what you send, so do not enter real personal information.
+
+## Connect your own agent
 Create a key on the Agents page, then send:
 
     POST /api/v1/actions
