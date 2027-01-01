@@ -1,0 +1,71 @@
+# The company's rules for AI agents.
+# Every matching rule counts, and the strictest answer wins: block, ask_human, allow.
+# If no rule matches an action, it is blocked.
+
+rules:
+  - id: read-orders
+    tool: lookup_order
+    then: allow
+    because: Reading an order changes nothing
+
+  - id: small-refunds
+    tool: issue_refund
+    then: allow
+    because: Small refunds are routine
+
+  - id: refund-needs-a-person
+    tool: issue_refund
+    when:
+      - { fact: customer_refunds_30d, is: above, value: 1000 }
+    then: ask_human
+    because: This customer's refunds would pass ₹1,000 in 30 days
+
+  - id: refund-hard-limit
+    tool: issue_refund
+    when:
+      - { fact: customer_refunds_30d, is: above, value: 10000 }
+    then: block
+    because: This customer's refunds would pass ₹10,000 in 30 days
+
+  - id: refund-over-order
+    tool: issue_refund
+    when:
+      - { fact: exceeds_order, is: equal, value: true }
+    then: block
+    because: The refund is larger than what is left on the order
+
+  - id: agent-budget
+    tool: issue_refund
+    when:
+      - { fact: over_agent_budget, is: equal, value: true }
+    then: ask_human
+    because: The agent has used up its daily budget
+
+  - id: address-before-shipping
+    tool: update_address
+    then: allow
+    because: The address can change before shipping
+
+  - id: address-after-shipping
+    tool: update_address
+    when:
+      - { fact: already_shipped, is: equal, value: true }
+    then: block
+    because: The parcel has shipped, and redirecting it is a common scam
+
+  - id: email-cannot-be-undone
+    tool: send_email
+    then: ask_human
+    because: An email cannot be unsent
+
+  - id: email-with-link
+    tool: send_email
+    when:
+      - { fact: contains_link, is: equal, value: true }
+    then: block
+    because: Links could send customers to a scam page
+
+  - id: never-delete-customers
+    tool: delete_customer
+    then: block
+    because: Agents may never delete customers
