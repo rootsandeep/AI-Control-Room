@@ -1,0 +1,15 @@
+# Secrets: never upload these
+.env
+.env.*
+!.env.example
+
+# Files computers create for themselves
+.venv/
+__pycache__/
+*.pyc
+node_modules/
+
+# Local database
+*.db
+*.db-journal
+.pytest_cache/
